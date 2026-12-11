@@ -2,6 +2,14 @@
 
 A small Flask API that returns Pokemon data as JSON.
 
+## Changes for Final (From Celeste)
+- Restored removed unit test named test_bug_type_endpoint(client)
+- Fixed functionality on the bug function
+- Updated type filtering to match primary and secondary types
+- Made Pokemon name lookup case-insensitive
+- Added validation for JSON object bodies, field values, and evolution targets when creating Pokemon
+- Disabled Flask debug mode and bound the development server to 127.0.0.1
+- Added tests for Bug-type results and invalid Pokemon creation requests
 ## Setup
 
 ```bash
@@ -17,6 +25,12 @@ python app.py
 ```
 
 The API runs at http://127.0.0.1:8000/
+
+The built-in Flask server is for local development only. It binds to
+`127.0.0.1` with debug mode disabled. Do not expose it directly to the
+internet; use a production WSGI server behind HTTPS for deployment. The
+`POST /pokemon` endpoint has no authentication, so do not make it publicly
+accessible until suitable access controls are added.
 
 ## Run the tests
 

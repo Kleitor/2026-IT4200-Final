@@ -85,13 +85,13 @@ def list_pokemon():
     type_filter = request.args.get("type")
     results = POKEMON
     if type_filter:
-        results = [p for p in POKEMON if p["types"][0].lower() == type_filter.lower()]
+        results = [p for p in POKEMON if type_filter.lower() in [t.lower() for t in p["types"]]]
     return jsonify({"count": len(results), "pokemon": results})
 
 
 @app.route("/pokemon/bug", methods=["GET"])
 def bug_pokemon():
-    results = [p for p in POKEMON if "Bug" in p["type"]]
+    results = [p for p in POKEMON if "Bug" in p["types"]]
     return jsonify({"count": len(results), "pokemon": results})
 
 
@@ -106,7 +106,7 @@ def get_pokemon(pokemon_id):
 @app.route("/pokemon/name/<name>", methods=["GET"])
 def get_pokemon_by_name(name):
     for pokemon in POKEMON:
-        if pokemon["name"] == name:
+        if pokemon["name"].casefold() == name.casefold():
             return jsonify(pokemon)
     return jsonify({"error": f"Pokemon named {name} not found"}), 404
 
@@ -192,27 +192,54 @@ def battle():
 @app.route("/pokemon", methods=["POST"])
 def add_pokemon():
     data = request.get_json(silent=True)
-    if data is None:
-        return jsonify({"error": "Request body must be JSON"}), 400
+    if not isinstance(data, dict):
+        return jsonify({"error": "Request body must be a JSON object"}), 400
     required = ["id", "name", "types", "hp", "attack", "defense", "speed"]
     missing = [field for field in required if field not in data]
     if missing:
         return jsonify({"error": "Missing required fields", "missing": missing}), 400
+
+    invalid = []
+    if type(data["id"]) is not int or data["id"] < 1:
+        invalid.append("id")
+    if not isinstance(data["name"], str) or not data["name"].strip():
+        invalid.append("name")
+    if (
+        not isinstance(data["types"], list)
+        or not data["types"]
+        or not all(isinstance(pokemon_type, str) and pokemon_type.strip() for pokemon_type in data["types"])
+    ):
+        invalid.append("types")
+    for field in ("hp", "attack", "defense", "speed"):
+        if type(data[field]) is not int or data[field] < 0:
+            invalid.append(field)
+
+    evolves_to = data.get("evolves_to")
+    if evolves_to is not None and (
+        type(evolves_to) is not int
+        or evolves_to < 1
+        or evolves_to == data["id"]
+        or find_by_id(evolves_to) is None
+    ):
+        invalid.append("evolves_to")
+    if invalid:
+        return jsonify({"error": "Invalid field values", "invalid": invalid}), 400
+
     if find_by_id(data["id"]) is not None:
         return jsonify({"error": f"Pokemon with id {data['id']} already exists"}), 409
     pokemon = {
         "id": data["id"],
-        "name": data["name"],
+        "name": data["name"].strip(),
         "types": data["types"],
         "hp": data["hp"],
         "attack": data["attack"],
         "defense": data["defense"],
         "speed": data["speed"],
-        "evolves_to": data.get("evolves_to"),
+        "evolves_to": evolves_to,
     }
     POKEMON.append(pokemon)
     return jsonify(pokemon), 201
 
 
 if __name__ == "__main__":
-    app.run(debug=True, host="0.0.0.0", port=8000)
+    app.run(debug=False, host="127.0.0.1", port=8000)

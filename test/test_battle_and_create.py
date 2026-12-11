@@ -50,3 +50,28 @@ def test_create_pokemon_duplicate_id(client):
 def test_create_pokemon_requires_json(client):
     response = client.post("/pokemon", data="not json")
     assert response.status_code == 400
+
+
+def test_create_pokemon_requires_json_object(client):
+    response = client.post("/pokemon", json=[])
+    assert response.status_code == 400
+
+
+def test_create_pokemon_rejects_invalid_stats(client):
+    response = client.post("/pokemon", json={
+        "id": 54, "name": "Psyduck", "types": ["Water"],
+        "hp": "50", "attack": 52, "defense": 48, "speed": 55,
+    })
+    assert response.status_code == 400
+    assert "hp" in response.get_json()["invalid"]
+    assert client.get("/pokemon/54").status_code == 404
+
+
+def test_create_pokemon_rejects_unknown_evolution(client):
+    response = client.post("/pokemon", json={
+        "id": 54, "name": "Psyduck", "types": ["Water"],
+        "hp": 50, "attack": 52, "defense": 48, "speed": 55,
+        "evolves_to": 999,
+    })
+    assert response.status_code == 400
+    assert "evolves_to" in response.get_json()["invalid"]
